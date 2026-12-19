@@ -31,3 +31,4 @@ Bài đo dùng Chrome headless với SwiftShader ở viewport 1440 × 960, bản
 - `npm.cmd test`: 6 bài gồm kiểm tra dữ liệu hiện trạng và mẫu, dữ liệu sai, đo 3D, phương án bất biến, va chạm và vùng cánh cửa.
 - `npm.cmd run build`: đóng gói bản tĩnh và tạo GLB từ dữ liệu chuẩn.
 - Chrome: tải mô hình thật và mẫu, preset/chất lượng/lớp, kiểm tra cấu kiện, ghi chú, đo, cắt, bản vẽ, di chuyển, minimap, cửa, hoàn tác/làm lại, xem trước/sau, tải lại và bố cục 390 px. Kiểm tra nội dung tải xuống cho SVG, CSV, PNG, GLB và JSON. Hộp thoại in đã được tích hợp qua trình duyệt, chưa xác minh tệp PDF qua máy in hệ thống.
+- Bố cục workspace: kiểm tra thu gọn độc lập hai bảng desktop, tìm khu vực không dấu, chọn từ sơ đồ tầng, chuyển Tác vụ/Hiển thị, bảng trượt, phím Esc và giới hạn ngang của trình duyệt ở 390 px và 320 px.

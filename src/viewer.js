@@ -7,6 +7,7 @@ import { createModel } from './engine/model.js';
 import { canStand, moveOnFloor, obstaclesFor } from './engine/navigation.js';
 import { drawFloor, downloadFile } from './engine/drawings.js';
 import { wireWorkspace } from './workspace.js';
+import { createWorkspaceLayout } from './workspace-layout.js';
 
 const houseUrl = new URL(location.search === '?sample' ? '../data/sample.json' : '../data/house.json', import.meta.url);
 const photoUrl = (name) => new URL('./assets/home/' + name, import.meta.url);
@@ -22,6 +23,7 @@ const [length, width] = house.storeys[0].footprint;
 const level = house.storeys[0].level;
 const format = (value) => value.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
 byId('footprint').textContent = format(length) + ' × ' + format(width) + ' m';
+byId('storey-title').textContent = house.storeys[0].name;
 if (house.sample) {
   byId('project-state').lastChild.textContent = ' DỮ LIỆU MINH HỌA';
   byId('open-sources').hidden = true;
@@ -41,10 +43,12 @@ let activeArea = areas[0];
 let mode = 'orbit';
 let closeUp = false;
 let workspace = 'explore';
+const layout = createWorkspaceLayout();
 
 const zoneButtons = new Map();
 const photoButtons = new Map();
 const pins = new Map();
+const mapButtons = new Map();
 for (const area of areas) {
   const zone = document.createElement('button');
   zone.type = 'button';
@@ -79,6 +83,37 @@ for (const area of areas) {
   }
 }
 
+function searchable(value) {
+  return value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{Diacritic}/gu, '').replaceAll('đ', 'd');
+}
+
+const spaceSearch = byId('space-search');
+function filterSpaces() {
+  const words = searchable(spaceSearch.value).trim().split(/\s+/).filter(Boolean);
+  let roomCount = 0;
+  let anyMatch = false;
+  for (const area of areas) {
+    const name = searchable(area.name);
+    const matches = words.every(word => name.includes(word));
+    zoneButtons.get(area.id).hidden = !matches;
+    if (matches) {
+      anyMatch = true;
+      if (area.id !== 'overview') roomCount++;
+    }
+  }
+  byId('space-count').textContent = words.length
+    ? format(roomCount) + ' / ' + format(house.rooms.length) + ' khu vực'
+    : house.storeys[0].name + ' · ' + format(house.rooms.length) + ' khu vực';
+  byId('space-empty').hidden = anyMatch;
+}
+spaceSearch.addEventListener('input', filterSpaces);
+spaceSearch.addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  const firstMatch = [...zoneButtons.values()].find(button => !button.hidden);
+  if (firstMatch) firstMatch.click();
+});
+filterSpaces();
+
 function selectPhoto(area) {
   const image = byId('source-image');
   const isPlan = area.id === 'overview';
@@ -99,9 +134,12 @@ byId('open-zone-photo').addEventListener('click', () => openSources(activeArea))
 
 function updateInterface() {
   for (const [id, button] of zoneButtons) button.setAttribute('aria-current', String(id === activeArea.id));
+  for (const [id, button] of mapButtons) button.setAttribute('aria-pressed', String(id === activeArea.id));
   byId('mode-3d').setAttribute('aria-pressed', String(mode === 'orbit'));
   byId('mode-plan').setAttribute('aria-pressed', String(mode === 'plan'));
-  byId('view-caption').textContent = activeArea.id === 'overview' ? 'Toàn cảnh tầng trệt' : activeArea.name;
+  const viewName = activeArea.id === 'overview' ? 'Toàn cảnh tầng trệt' : activeArea.name;
+  byId('view-caption').textContent = viewName;
+  byId('inspector-context').textContent = viewName;
   byId('estimate-note').textContent = activeArea.note;
   const detailButton = byId('detail-view');
   detailButton.hidden = !activeArea.detail || mode !== 'orbit';
@@ -369,6 +407,7 @@ async function initializeViewer() {
   const pointer = new THREE.Vector2();
   let pointerStart;
   let aspect = 1;
+  let fitOverview = true;
   let needsRender = true;
   let frameId = 0;
   let effectiveParts = house.components;
@@ -413,6 +452,7 @@ async function initializeViewer() {
     if (!frameId && !document.hidden) frameId = requestAnimationFrame(renderFrame);
   }
   orbit.addEventListener('change', invalidate);
+  orbit.addEventListener('start', () => { fitOverview = false; });
   plan.addEventListener('change', invalidate);
 
   function showLayers() {
@@ -478,8 +518,12 @@ async function initializeViewer() {
       orbitCamera.position.set(...cameraView.eye);
       orbit.target.set(...cameraView.look);
     } else {
-      const scale = Math.max(1, 1.29 / aspect);
-      orbitCamera.position.set(length/2 - length*.54*scale, level+length*.707*scale, width/2 + length*.92*scale);
+      const portrait = aspect < .82;
+      const scale = Math.max(1, (portrait ? .96 : 1.29) / aspect);
+      const front = portrait ? .94 : .54;
+      const height = portrait ? .91 : .707;
+      const side = portrait ? .51 : .92;
+      orbitCamera.position.set(length/2-length*front*scale, level+length*height*scale, width/2+length*side*scale);
       orbit.target.set(length/2, level+.65, width/2);
     }
     orbit.update();
@@ -496,6 +540,7 @@ async function initializeViewer() {
     walkCamera.updateProjectionMatrix();
     orbitCamera.updateProjectionMatrix();
     fitPlan();
+    if (fitOverview && !walking && mode === 'orbit' && activeArea.id === 'overview') positionCamera();
     invalidate();
   }
 
@@ -504,6 +549,7 @@ async function initializeViewer() {
     mode = newMode;
     activeArea = area;
     closeUp = false;
+    fitOverview = mode === 'orbit' && area.id === 'overview';
     if (mode === 'orbit') {
       const inside = area.id !== 'overview';
       layers.walls.checked = inside;
@@ -518,12 +564,18 @@ async function initializeViewer() {
     positionCamera();
   }
 
-  for (const area of areas) {
-    zoneButtons.get(area.id).addEventListener('click', () => {
-      if (workspace === 'simulate' && walking && area.pin) spawn(area);
-      else setView('orbit', area);
-    });
+  function visitSpace(area) {
+    layout.finishSpaceSelection();
+    if (workspace === 'drawings') setWorkspace('explore');
+    if (workspace === 'simulate' && walking && area.pin) spawn(area);
+    else setView('orbit', area);
   }
+  for (const area of areas) zoneButtons.get(area.id).addEventListener('click', () => visitSpace(area));
+  const spaceMap = drawFloor(house, house.components, { onRoom: visitSpace });
+  for (const [index, button] of [...spaceMap.querySelectorAll('g[role="button"]')].entries()) {
+    mapButtons.set(house.rooms[index].id, button);
+  }
+  byId('space-map').replaceChildren(spaceMap);
   for (const layer of Object.values(layers)) layer.addEventListener('change', showLayers);
   byId('mode-plan').addEventListener('click', () => {
     if (mode !== 'plan') setView('plan', areas[0]);
@@ -537,7 +589,10 @@ async function initializeViewer() {
     updateInterface();
     positionCamera();
   });
-  byId('reset-view').addEventListener('click', positionCamera);
+  byId('reset-view').addEventListener('click', () => {
+    fitOverview = !walking && mode === 'orbit' && activeArea.id === 'overview';
+    positionCamera();
+  });
   byId('quality').addEventListener('change', event=>{
     const profile = event.target.value;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio,profile==='low'?1:profile==='high'?2:1.75));
@@ -567,6 +622,7 @@ async function initializeViewer() {
       const radius = Math.max(length,width)*1.08;
       const direction = {front:[-radius,0],rear:[radius,0],left:[0,-radius],right:[0,radius]}[preset];
       if (direction) {
+        fitOverview = false;
         orbitCamera.position.set(length/2+direction[0],level+house.storeys[0].height*.65,width/2+direction[1]);
         orbit.target.set(length/2,level+house.storeys[0].height*.46,width/2);
         orbit.update();
@@ -904,6 +960,7 @@ async function initializeViewer() {
     restoreView(view) {
       setWorkspace('explore');
       setView('orbit',areas[0]);
+      fitOverview = false;
       orbitCamera.position.fromArray(view.position);
       orbit.target.fromArray(view.target);
       orbitCamera.fov = view.fov;
@@ -938,6 +995,7 @@ async function initializeViewer() {
     for (const button of byId('workspace-tabs').querySelectorAll('button')) {
       const active = button.dataset.workspace===next;
       button.setAttribute('aria-pressed',String(active));
+      if (active) layout.setWorkspace(next, button.textContent.trim());
       if (button.dataset.workspace!=='explore') byId(button.dataset.workspace+'-panel').hidden = !active;
     }
     byId('drawing-stage').hidden = next!=='drawings';

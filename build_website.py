@@ -22,7 +22,7 @@ def main():
             rmtree(OUTPUT)
         return
 
-    for name in ("index.html", "src/viewer.js", "src/viewer.css", "src/workspace.js"):
+    for name in ("index.html", "src/viewer.js", "src/viewer.css", "src/workspace.js", "src/workspace-layout.js"):
         target = OUTPUT / name
         target.parent.mkdir(parents=True, exist_ok=True)
         copy2(ROOT / name, target)

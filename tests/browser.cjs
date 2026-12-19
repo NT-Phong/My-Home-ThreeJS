@@ -30,7 +30,26 @@ async function verify() {
     const idle = await canvas.getAttribute('data-frames');
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     assert.equal(await canvas.getAttribute('data-frames'),idle,'A static scene should not render continuously');
-    await shot('phong-house-explore.png');
+    const fullDesktopWidth = (await canvas.boundingBox()).width;
+    await page.locator('#toggle-spaces').click();
+    assert.equal(await page.locator('#space-panel').isHidden(),true);
+    assert.ok((await canvas.boundingBox()).width>fullDesktopWidth+180);
+    await page.locator('#toggle-inspector').click();
+    assert.equal(await page.locator('#inspector-panel').isHidden(),true);
+    assert.ok((await canvas.boundingBox()).width>fullDesktopWidth+450);
+    await page.locator('#toggle-spaces').click();
+    await page.locator('#toggle-inspector').click();
+    await page.locator('#space-search').fill('phong ngu');
+    assert.equal(await page.locator('#zone-list button:visible').count(),1);
+    await page.locator('#space-search').press('Enter');
+    assert.equal(await page.locator('#view-caption').textContent(),'Phòng ngủ');
+    await page.locator('#space-search').fill('khong co ket qua');
+    assert.equal(await page.locator('#space-empty').isVisible(),true);
+    await page.locator('#space-search').clear();
+    await page.locator('#space-map [aria-label="Bếp"]').click();
+    assert.equal(await page.locator('#space-map [aria-label="Bếp"]').getAttribute('aria-pressed'),'true');
+    await page.locator('#zone-list button').first().click();
+    await shot('phong-house-layout-desktop.png');
     await page.locator('#exterior-preset').selectOption('front');
     await page.locator('#exterior-preset').selectOption('iso');
     for (const style of ['wire','xray','mep','solid']) {
@@ -39,6 +58,10 @@ async function verify() {
     }
 
     await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();
+    await page.locator('#inspector-display').click();
+    assert.equal(await page.locator('#display-style').isVisible(),true);
+    assert.equal(await page.locator('#object-search').isHidden(),true);
+    await page.locator('#inspector-tools').click();
     await page.locator('#object-search').fill('ph-0001');
     await page.locator('#object-results button').first().click();
     assert.match(await page.locator('#tool-result').textContent(),/ph-0001/);
@@ -56,7 +79,7 @@ async function verify() {
     await page.mouse.click(bounds.x+bounds.width*.36,bounds.y+bounds.height*.51);
     await page.mouse.click(bounds.x+bounds.width*.52,bounds.y+bounds.height*.52);
     assert.match(await page.locator('#tool-result').textContent(),/3D .* m · Ngang/);
-    await shot('phong-house-inspect.png');
+    await shot('phong-house-layout-inspect.png');
 
     await page.getByRole('button',{name:'Bản vẽ',exact:true}).click();
     assert.equal(await page.locator('#drawing-stage svg').isVisible(),true);
@@ -131,7 +154,24 @@ async function verify() {
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'Khám phá',exact:true}).click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    await shot('phong-house-mobile.png');
+    assert.equal(await page.locator('#space-panel').isHidden(),true);
+    assert.equal(await page.locator('#inspector-panel').isHidden(),true);
+    await shot('phong-house-layout-mobile.png');
+    await page.locator('#toggle-spaces').click();
+    await page.locator('#space-search').fill('bep');
+    await shot('phong-house-layout-mobile-spaces.png');
+    await page.locator('#zone-list button:visible').click();
+    assert.equal(await page.locator('#space-panel').isHidden(),true);
+    assert.equal(await page.locator('#view-caption').textContent(),'Bếp');
+    await page.locator('#toggle-inspector').click();
+    assert.equal(await page.locator('#inspector-panel').isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#inspector-panel').isHidden(),true);
+    await page.getByRole('button',{name:'Bản vẽ',exact:true}).click();
+    assert.equal(await page.locator('#inspector-panel').isHidden(),true);
+    assert.equal(await page.locator('#drawing-stage').isVisible(),true);
+    await page.setViewportSize({width:320,height:690});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.goto(address+'?sample');
     await ready();
     assert.match(await page.locator('#project-state').textContent(),/MINH HỌA/);

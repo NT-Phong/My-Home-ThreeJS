@@ -13,6 +13,8 @@ Mở [website](http://127.0.0.1:4173/) hoặc [nhà mẫu hư cấu](http://127.
 
 ## Sử dụng
 
+- **Không gian** mở danh sách khu vực và sơ đồ tầng. Có thể tìm theo tên có dấu hoặc không dấu, rồi nhấn Enter để mở kết quả đầu tiên.
+- **Bảng công cụ** hiển thị các điều khiển theo chế độ đang dùng. Trên desktop có thể thu gọn từng bảng để mở rộng khung 3D. Trên màn hình hẹp, hai bảng mở dạng trượt và đóng bằng nút đóng hoặc phím Esc.
 - **Khám phá** để xoay, cắt lớp, xem theo hướng, chọn phòng và xem ảnh đối chiếu.
 - **Kiểm tra** để chọn cấu kiện, đọc nguồn và số đo, ghi chú khảo sát, đo hai điểm 3D hoặc cắt theo trục.
 - **Bản vẽ** để xem mặt bằng, xuất SVG, bảng diện tích phòng CSV và mở hộp thoại in của trình duyệt để lưu PDF.
