@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ec">
+  <title>Nhà hiện trạng — Tầng trệt</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23354b39'/%3E%3Cpath d='M6 14 16 6l10 8v12H6zM11 26V16h10v10' fill='none' stroke='%23f4edda' stroke-width='1.5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/viewer.css">
+  <script type="importmap">
+    {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+  </script>
+  <script type="module" src="./src/viewer.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="identity" href="./">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none"><path d="M5 13 15 5l10 8v12H5zM9 25V15h12v10m-6-10v10" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+      <span>Nhà hiện trạng</span>
+    </a>
+    <button class="source-button" id="open-sources" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m5 17 5-5 3 3 2-2 4 4M15.5 9h.01"/></svg>Tư liệu gốc</button>
+  </header>
+
+  <main>
+    <section class="heading">
+      <div>
+        <p class="eyebrow"><span></span> MÔ HÌNH HIỆN TRẠNG</p>
+        <h1>Tầng trệt</h1>
+        <p class="subtitle">Khảo sát không gian nhà một tầng từ bản vẽ tay và ảnh thực tế.</p>
+      </div>
+      <div class="dimensions"><strong>15 × 5,4 <small>m</small></strong><span>Kích thước tham chiếu</span></div>
+    </section>
+
+    <div class="workspace">
+      <section class="stage" aria-label="Mô hình nhà tương tác">
+        <div id="viewport"></div>
+        <div class="stage-toolbar">
+          <div class="segmented" role="group" aria-label="Chế độ xem">
+            <button id="mode-3d" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/></svg>3D</button>
+            <button id="mode-plan" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 5v9m0 2v3M4 12h8"/></svg>Mặt bằng</button>
+          </div>
+          <button class="tool-button" id="reset-view" type="button" title="Đặt lại góc nhìn" aria-label="Đặt lại góc nhìn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 7.7M4 5v5h5"/></svg></button>
+        </div>
+        <div id="scene-labels" aria-hidden="true"></div>
+        <div class="stage-status" id="stage-status" role="status">Đang tải mô hình…</div>
+        <div class="stage-footer"><span><i></i><b id="view-caption">Toàn cảnh tầng trệt</b></span><span id="control-hint">Kéo để xoay · Cuộn để thu phóng</span></div>
+      </section>
+
+      <aside class="inspector" aria-label="Điều khiển mô hình">
+        <section class="inspector-section zone-section">
+          <h2>Không gian</h2>
+          <nav id="zone-list" aria-label="Các góc nhìn"></nav>
+          <button id="detail-view" class="text-button detail-view" type="button" aria-pressed="false" hidden></button>
+        </section>
+        <section class="inspector-section layer-section">
+          <h2>Lớp hiển thị</h2>
+          <label class="layer"><span>Tường bao</span><input id="layer-walls" type="checkbox" role="switch"><i></i></label>
+          <label class="layer"><span>Trần gân</span><input id="layer-ceiling" type="checkbox" role="switch"><i></i></label>
+          <label class="layer"><span>Vách thang</span><input id="layer-stair" type="checkbox" role="switch" checked><i></i></label>
+          <label class="layer"><span>Nhãn khu vực</span><input id="layer-labels" type="checkbox" role="switch" checked><i></i></label>
+        </section>
+        <section class="inspector-section estimate-section">
+          <h2><span aria-hidden="true"></span> Số đo ước lượng</h2>
+          <p id="estimate-note"></p>
+          <button id="open-zone-photo" class="text-button" type="button">Xem ảnh đối chiếu <span aria-hidden="true">↗</span></button>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="sources" aria-labelledby="sources-title">
+    <div class="dialog-header">
+      <h2 id="sources-title">Tư liệu gốc</h2>
+      <form method="dialog"><button class="tool-button" aria-label="Đóng tư liệu">×</button></form>
+    </div>
+    <div class="source-tabs" id="source-tabs" aria-label="Chọn ảnh"></div>
+    <div class="source-image"><img id="source-image" alt=""></div>
+    <p id="source-caption"></p>
+  </dialog>
+</body>
+</html>
