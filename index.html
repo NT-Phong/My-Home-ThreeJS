@@ -24,6 +24,7 @@
       <button type="button" data-workspace="drawings" aria-pressed="false">Bản vẽ</button>
       <button type="button" data-workspace="simulate" aria-pressed="false">Mô phỏng</button>
       <button type="button" data-workspace="renovate" aria-pressed="false">Cải tạo</button>
+      <button type="button" data-workspace="upper" aria-pressed="false" hidden>Tầng 2</button>
     </nav>
     <div class="project-actions">
       <button class="source-button" id="open-project" type="button">Dự án</button>
@@ -58,6 +59,7 @@
         </div>
         <div class="space-tree">
           <nav id="zone-list" aria-label="Các góc nhìn"></nav>
+          <nav id="upper-zones" aria-label="Không gian tầng 2" hidden></nav>
           <p class="empty-result" id="space-empty" role="status" hidden>Không tìm thấy khu vực phù hợp.</p>
         </div>
         <section class="space-map" aria-labelledby="space-map-title">
@@ -67,15 +69,41 @@
       </aside>
       <section class="stage" aria-label="Mô hình nhà tương tác">
         <div id="viewport"></div>
-        <div id="drawing-stage" hidden></div>
+        <div id="upper-plan" hidden></div>
+        <div id="drawing-stage" hidden>
+          <div class="drawing-toolbar" role="group" aria-label="Thu phóng bản vẽ">
+            <button class="tool-button" id="drawing-zoom-out" type="button" aria-label="Thu nhỏ bản vẽ">−</button>
+            <output id="drawing-zoom-value">100%</output>
+            <button class="tool-button" id="drawing-zoom-in" type="button" aria-label="Phóng to bản vẽ">+</button>
+            <button class="source-button" id="drawing-zoom-fit" type="button">Vừa khung</button>
+          </div>
+          <div id="drawing-scroll" tabindex="0" aria-label="Tờ bản vẽ">
+            <div id="drawing-paper"></div>
+          </div>
+        </div>
         <div class="stage-toolbar">
-          <div class="segmented" role="group" aria-label="Chế độ xem">
+          <div class="segmented" id="ground-views" role="group" aria-label="Chế độ xem">
             <button id="mode-3d" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zm0 9 8-4.5M12 12 4 7.5m8 4.5v9"/></svg>3D</button>
             <button id="mode-plan" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M12 5v9m0 2v3M4 12h8"/></svg>Mặt bằng</button>
+            <button id="show-both-floors" type="button" hidden>Hai tầng</button>
           </div>
-          <button class="tool-button" id="reset-view" type="button" title="Đặt lại góc nhìn" aria-label="Đặt lại góc nhìn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 7.7M4 5v5h5"/></svg></button>
+          <div class="segmented" id="upper-views" role="group" aria-label="Chế độ xem tầng 2" hidden>
+            <button type="button" data-upper-view="model" aria-pressed="true">3D tầng 2</button>
+            <button type="button" data-upper-view="plan" aria-pressed="false">Mặt bằng</button>
+            <button type="button" data-upper-view="stack" aria-pressed="false">Hai tầng</button>
+          </div>
+          <div class="stage-actions">
+            <button class="source-button" id="entry-view" type="button">Đi từ cửa</button>
+            <button class="source-button" id="toggle-upper-roof" type="button" title="Hiện mái và tường đủ cao" aria-pressed="true" hidden>Mái</button>
+            <button class="source-button" id="return-ground" type="button" hidden>Tầng trệt</button>
+            <button class="tool-button" id="reset-view" type="button" title="Đặt lại góc nhìn" aria-label="Đặt lại góc nhìn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10a8 8 0 1 1 2.3 7.7M4 5v5h5"/></svg></button>
+          </div>
         </div>
         <div id="scene-labels" aria-hidden="true"></div>
+        <svg id="plan-dimensions" aria-hidden="true" hidden>
+          <g id="plan-length"><path/><text/></g>
+          <g id="plan-width"><path/><text/></g>
+        </svg>
         <div id="touch-walk" hidden aria-label="Điều khiển di chuyển">
           <button type="button" data-walk="KeyW" aria-label="Tiến">↑</button>
           <button type="button" data-walk="KeyA" aria-label="Trái">←</button>
@@ -101,23 +129,48 @@
         <section class="inspector-section workspace-panel" id="inspect-panel" hidden>
           <h2>Kiểm tra mô hình</h2>
           <div class="panel-buttons"><button type="button" id="pick-object" aria-pressed="true">Chọn</button><button type="button" id="measure" aria-pressed="false">Đo hai điểm</button><button type="button" id="clear-tool">Xóa chọn</button></div>
+          <div class="panel-buttons" id="inspect-objects"></div>
           <label class="field">Tìm theo tên hoặc ID <input id="object-search" type="search" placeholder="Ví dụ: khung cửa"></label>
           <div id="object-results" class="object-results"></div>
           <div id="tool-result" class="tool-result" aria-live="polite">Bấm vào một cấu kiện trong mô hình.</div>
+          <div id="object-actions" class="panel-buttons" hidden>
+            <button id="focus-object" type="button">Căn góc nhìn</button><button id="object-photo" type="button">Ảnh đối chiếu</button>
+          </div>
+          <details id="object-parts" hidden><summary id="object-parts-label">Chi tiết cấu tạo</summary><div id="object-part-list" class="object-results"></div></details>
           <button class="text-button" id="add-issue" type="button" hidden>Ghi chú khảo sát</button>
           <form id="issue-form" hidden><label class="field">Nội dung <input id="issue-title" required maxlength="140"></label><button>Thêm ghi chú</button></form>
           <div id="issue-list"></div>
           <label class="field">Mặt cắt <select id="section-axis"><option value="">Tắt</option><option value="x">Ngang nhà · X</option><option value="y">Theo cao độ · Y</option><option value="z">Dọc nhà · Z</option></select></label>
           <input id="section-position" type="range" aria-label="Vị trí mặt cắt" min="0" max="100" value="50" hidden>
+          <button id="open-section-sheet" class="text-button" type="button" hidden>Mở bản vẽ mặt cắt</button>
         </section>
         <section class="inspector-section workspace-panel" id="drawings-panel" hidden>
-          <h2>Mặt bằng tầng trệt</h2>
+          <h2>Bản vẽ tầng trệt</h2>
+          <label class="field">Loại bản vẽ
+            <select id="drawing-sheet"><option value="plan">Mặt bằng</option><option value="x">Mặt cắt ngang · X</option><option value="z">Mặt cắt dọc · Z</option></select>
+          </label>
+          <div id="drawing-section-controls" hidden>
+            <label class="field" for="drawing-section-position">Vị trí mặt cắt <output id="drawing-section-value" for="drawing-section-position"></output></label>
+            <input id="drawing-section-position" type="range" min="0" max="100" step=".5" value="50">
+            <div id="drawing-section-map" class="minimap"></div>
+          </div>
           <div id="quantity" class="tool-result"></div>
           <div class="panel-buttons"><button id="export-svg" type="button">Xuất SVG</button><button id="export-csv" type="button">Xuất CSV</button><button id="print-plan" type="button">In / PDF</button></div>
         </section>
         <section class="inspector-section workspace-panel" id="simulate-panel" hidden>
           <h2>Đi trong nhà</h2>
           <div class="panel-buttons"><button id="walk-first" type="button" aria-pressed="false">Góc thứ nhất</button><button id="walk-third" type="button" aria-pressed="false">Góc thứ ba</button></div>
+          <div id="walk-stair-controls" hidden>
+            <div class="panel-buttons"><button id="walk-stair-entry" type="button">Đến chân thang</button></div>
+            <p id="walk-floor" class="panel-note" role="status"></p>
+            <p class="panel-note">Từ chân thang, đi tới chiếu nghỉ, dịch sang vế bên phải rồi quay lại để lên lầu.</p>
+          </div>
+          <div class="panel-buttons" id="walk-site-controls" hidden>
+            <button id="walk-front-yard" type="button">Ra sân trước</button>
+            <button id="walk-side-yard" type="button">Đi lối hông</button>
+          </div>
+          <label class="layer" data-interior-field hidden><span>Nội thất Việt đề xuất</span><input data-interior-toggle type="checkbox" role="switch"><i></i></label>
+          <label class="field" id="walk-lens-field" hidden>Khung nhìn <select id="walk-lens"><option value="wide">Góc rộng theo ảnh</option><option value="standard">Góc tự nhiên</option></select></label>
           <div id="door-controls" class="panel-buttons"></div>
           <p id="door-status" class="panel-note" aria-live="polite" hidden></p>
           <label class="field">Tầm mắt <output id="eye-value">1,65 m</output><input id="eye-height" type="range" min="1.15" max="1.85" step=".05" value="1.65"></label>
@@ -130,11 +183,47 @@
           <form id="new-scenario"><label class="field">Tên phương án <input id="scenario-name" required maxlength="60" placeholder="Ví dụ: Lối đi rộng hơn"></label><button>Tạo phương án</button></form>
           <label class="field">Phương án <select id="scenario-list"><option value="">Hiện trạng</option></select></label>
           <form id="scenario-form" hidden>
-            <p class="panel-note">Dịch tủ phòng khách theo trục X (về bếp) và Z (về tường phải).</p>
-            <div class="offset-inputs"><label class="field">X · m <input id="offset-x" type="number" step=".05" required></label><label class="field">Z · m <input id="offset-z" type="number" step=".05" required></label></div>
+            <label class="field">Đối tượng <select id="scenario-object"></select></label>
+            <button class="source-button" type="button" id="drag-placement" aria-pressed="false">Kéo trên mặt bằng</button>
+            <label class="layer"><span>Bắt lưới 5 cm</span><input id="snap-placement" type="checkbox" role="switch" checked><i></i></label>
+            <p class="panel-note">Độ dịch so với hiện trạng. X dương về bếp, Z dương về tường phải.</p>
+            <div class="offset-inputs"><label class="field">X · m <input id="offset-x" type="number" step="any" required></label><label class="field">Z · m <input id="offset-z" type="number" step="any" required></label></div>
+            <label class="field">Góc xoay · độ <input id="offset-angle" type="number" min="-360" max="360" step="any" value="0" required></label>
             <div class="panel-buttons"><button>Áp dụng</button><button type="button" id="compare-scenario" aria-pressed="false">Xem hiện trạng</button><button type="button" id="undo-scenario" disabled>Hoàn tác</button><button type="button" id="redo-scenario" disabled>Làm lại</button></div>
           </form>
           <p id="scenario-result" class="tool-result" aria-live="polite"></p>
+          <p id="placement-clearance" class="panel-note" hidden></p>
+        </section>
+        <section class="inspector-section workspace-panel" id="upper-panel" hidden>
+          <h2>Bố trí lầu 2 mới</h2>
+          <div class="tool-result" id="upper-room-summary" aria-live="polite"></div>
+          <div class="panel-buttons">
+            <button id="facade-view" type="button">Xem mặt tiền</button>
+            <button id="site-view" type="button">Xem ngoại cảnh</button>
+            <button id="upper-source" type="button">Bản vẽ lầu 2</button>
+            <button id="upper-export" type="button">Xuất mặt bằng SVG</button>
+            <button id="walk-from-upper" type="button">Thử đi cầu thang</button>
+          </div>
+          <label class="layer" id="upper-roof-field" hidden><span>Hiện mái và tường đủ cao</span><input id="upper-roof" type="checkbox" role="switch" checked><i></i></label>
+          <label class="layer" data-interior-field hidden><span>Nội thất Việt đề xuất</span><input data-interior-toggle type="checkbox" role="switch"><i></i></label>
+          <section id="site-controls" hidden>
+            <label class="layer"><span>Hiện mái hiên trước</span><input id="site-canopy" type="checkbox" role="switch" checked><i></i></label>
+            <div class="panel-buttons"><button id="site-path-view" type="button" aria-pressed="true">Góc lối hông</button><button id="site-fence-view" type="button" aria-pressed="false">Góc hàng rào</button><button id="site-walk-entry" type="button">Đi từ sân trước</button></div>
+            <p class="panel-note">Ước lượng mái hiên vươn 4,1 m và lối lát bên phải rộng 1,35 m. Hàng rào nằm bên trái khi nhìn từ cửa chính vào nhà. Phạm vi đất sau là minh họa.</p>
+          </section>
+          <details class="upper-notes" open>
+            <summary>Đối chiếu và giả định</summary>
+            <dl>
+              <dt>Bản vẽ tay</dt>
+              <dd>Phòng 1 và Phòng 2 ghi 4 × 5 m trên giấy. Mô hình thu gọn hai phòng xuống khoảng 3,15 × 3,95 m mỗi phòng để bố trí hành lang và WC trong phủ bì 15 × 5,4 m.</dd>
+              <dt>Vị trí thang</dt>
+              <dd>Ô chờ lấy theo mô hình tầng trệt. Chiếu tới mở ra hành lang bên phải. Vị trí bậc cuối và cao độ cần đo lại.</dd>
+              <dt>Cao độ và thông số sơ bộ</dt>
+              <dd>Sàn +3,40 m, trần thạch cao phẳng cao khoảng 3,20 m. Mặt mái ngoài và bậc nối là mô phỏng. Ban công vươn 1,20 m là giả định.</dd>
+              <dt>Cửa và ban công</dt>
+              <dd>Khung đen, ô kính trên, lan can thanh đứng và bồn cây ốp đá lấy ý từ ảnh. Kích thước cửa lầu và bồn cây là đề xuất.</dd>
+            </dl>
+          </details>
         </section>
         </div>
         <div id="display-controls">
@@ -148,15 +237,17 @@
         <section class="inspector-section layer-section">
           <h2>Lớp hiển thị</h2>
           <label class="layer"><span>Tường bao</span><input id="layer-walls" type="checkbox" role="switch"><i></i></label>
-          <label class="layer"><span>Trần gân</span><input id="layer-ceiling" type="checkbox" role="switch"><i></i></label>
+          <label class="layer"><span>Trần tầng trệt</span><input id="layer-ceiling" type="checkbox" role="switch"><i></i></label>
           <label class="layer"><span>Vách thang</span><input id="layer-stair" type="checkbox" role="switch" checked><i></i></label>
           <label class="layer"><span>Nhãn khu vực</span><input id="layer-labels" type="checkbox" role="switch" checked><i></i></label>
+          <label class="layer" data-interior-field hidden><span>Nội thất Việt đề xuất</span><input data-interior-toggle type="checkbox" role="switch"><i></i></label>
           <label class="field">Hiển thị <select id="display-style"><option value="solid">Vật liệu</option><option value="wire">Khung lưới</option><option value="xray">Xuyên lớp</option><option value="mep">Thiết bị lộ thiên</option></select></label>
           <p class="panel-note" id="service-legend" hidden>Nước · xanh lam, điện · vàng, đèn · cam. Mô hình hiển thị các thiết bị thấy trong ảnh.</p>
         </section>
         </div>
-        <details class="inspector-section estimate-section" open>
+        <details class="inspector-section estimate-section" id="ground-estimates" open>
           <summary><span aria-hidden="true"></span> Số đo ước lượng</summary>
+          <p id="ground-room-size" hidden></p>
           <p id="estimate-note"></p>
           <button id="open-zone-photo" class="text-button" type="button">Xem ảnh đối chiếu <span aria-hidden="true">↗</span></button>
         </details>

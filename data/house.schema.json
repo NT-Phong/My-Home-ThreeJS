@@ -31,7 +31,7 @@
     "openings":{"type":"array","items":{"type":"object","required":["id","name","axis","kind","offset","start","end","sill","head","state"],"properties":{
       "id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"kind":{"enum":["door","window"]},"axis":{"enum":["x","z"]},
       "offset":{"type":"number"},"start":{"type":"number"},"end":{"type":"number"},"sill":{"type":"number"},"head":{"type":"number"},"state":{"$ref":"#/$defs/state"},
-      "swing":{"type":"object","required":["assembly","pivot","closedAngle"],"properties":{"assembly":{"$ref":"#/$defs/id"},"pivot":{"$ref":"#/$defs/vector"},"closedAngle":{"type":"number"}}}
+      "swing":{"type":"object","required":["assembly","pivot","closedAngle"],"properties":{"assembly":{"$ref":"#/$defs/id"},"pivot":{"$ref":"#/$defs/vector"},"closedAngle":{"type":"number"},"openAngle":{"type":"number"}}}
     }}}
   },
   "$defs":{
@@ -47,6 +47,10 @@
         "layer":{"type":"string"},"material":{"type":"string"},"state":{"$ref":"#/$defs/state"},
         "bounds":{"type":"array","items":{"type":"number"},"minItems":6,"maxItems":6},
         "shape":{"enum":["box","cylinder","cylinder_x","ellipsoid"]},
+        "transform":{"type":"object","required":["center","size","angle"],"properties":{
+          "center":{"$ref":"#/$defs/vector"},"size":{"$ref":"#/$defs/vector"},"angle":{"type":"number"},
+          "rise":{"type":"number"}
+        }},
         "source":{"$ref":"#/$defs/id"},"assembly":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}
       }
     }

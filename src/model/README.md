@@ -27,4 +27,4 @@ python src/ground_floor.py --house-data data/house.json
 python src/ground_floor.py --house-data data/house.json --ceiling
 ```
 
-Lệnh thứ hai tạo một GLB riêng có các mảng trần gân theo ảnh. Ảnh góc cắt PNG trong thư mục là ảnh của bộ dựng sơ bộ.
+Lệnh thứ hai xuất trần thạch cao phẳng theo dữ liệu nhà hiện tại. Ảnh góc cắt PNG trong thư mục là ảnh của bộ dựng sơ bộ.

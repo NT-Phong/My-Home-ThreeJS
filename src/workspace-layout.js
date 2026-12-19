@@ -79,12 +79,12 @@ export function createWorkspaceLayout() {
     setWorkspace(next, label) {
       const changed = workspace !== next;
       workspace = next;
-      tabs.hidden = next === 'explore' || next === 'drawings';
+      tabs.hidden = next === 'explore' || next === 'drawings' || next === 'upper';
       showInspectorPage(next === 'explore' ? 'display' : 'task');
       document.getElementById('inspector-title').textContent = label;
       if (!changed) return;
       if (compact.matches) {
-        if (next === 'explore' || next === 'drawings' || next === 'simulate') {
+        if (next === 'explore' || next === 'drawings' || next === 'simulate' || next === 'upper') {
           drawer = null;
           renderPanels();
         } else openDrawer('inspector');
