@@ -1,47 +1,35 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { validateHouse, roomAt, measurement, dimensions, evidence, kinds, renovationParts, rotateBoundsY } from './domain/house.js';
+import { createModel } from './engine/model.js';
+import { canStand, moveOnFloor, obstaclesFor } from './engine/navigation.js';
+import { drawFloor, downloadFile } from './engine/drawings.js';
+import { wireWorkspace } from './workspace.js';
 
-const modelUrl = new URL('./model/tang-tret-co-tran.glb', import.meta.url);
+const houseUrl = new URL(location.search === '?sample' ? '../data/sample.json' : '../data/house.json', import.meta.url);
 const photoUrl = (name) => new URL('./assets/home/' + name, import.meta.url);
 const sectionHeight = 1.48;
 
-const areas = [
-  { id: 'overview', name: 'Toàn cảnh', number: '⌂', photo: 'ban-ve-so-bo.jpg',
-    note: 'Trần 3,2 m, hành lang khoảng 1,03 m, bề dày tường và ô cửa là ước lượng. Khu vệ sinh ngoài chưa có hình và số đo.',
-    caption: 'Tầng 1 trên bản vẽ là tầng trệt hiện trạng. Các khoang dọc nhà ghi 5 m, 2 m, 4 m và 4 m.' },
-  { id: 'living', name: 'Phòng khách', number: '1', photo: 'phong-khach.jpg',
-    eye: [.55, 1.56, 2.75], look: [5.1, 1.54, 2.64], fov: 55, pin: [2.7, .08, 2.45],
-    detail: { label: 'Cận cảnh tủ phòng khách', eye: [3.11, 1.28, 2.67], look: [4.64, .65, 1.93], fov: 50 },
-    note: 'Kích thước cửa, hốc tường và đồ gỗ được ước lượng. Tranh treo được thể hiện minh họa. Khoang 5 m lấy từ bản vẽ tay.',
-    caption: 'Từ đầu phòng nhìn vào vách giật cấp. Lối đi và cửa sổ có song nằm bên phải.' },
-  { id: 'stair', name: 'Vách & cầu thang', number: '2', photo: 'cau-thang.jpg',
-    eye: [2.20, 1.64, 2.87], look: [5.06, 1.52, 2.19], pin: [5.88, .15, 2.4],
-    detail: { label: 'Cận cảnh vách giật cấp', eye: [2.25, 1.66, 2.03], look: [4.98, 1.59, 1.96], fov: 60 },
-    note: 'Kích thước vách, hốc và đường giật cấp được ước lượng theo ảnh. Số bậc, chiếu nghỉ, hướng vế trên và cao độ thang chưa được đo.',
-    caption: 'Ảnh cận khoang thang cho thấy một phần bậc sau vách. Xem thêm ảnh phòng khách để đối chiếu mặt ốp phía trước.' },
-  { id: 'hall', name: 'Hành lang', number: '3', photo: 'hanh-lang.jpg',
-    eye: [5.14, 1.50, 4.71], look: [12.0, 1.42, 4.68], pin: [9.55, .07, 4.70],
-    detail: { label: 'Cận cảnh ô lấy sáng', eye: [7.23, 1.44, 4.33], look: [8.03, 1.43, 5.27], fov: 62 },
-    note: 'Lối đi khoảng 1,03 m. Cao độ ô thông 2,23 m, kích thước và vị trí ô lấy sáng bên phải là ước lượng.',
-    caption: 'Nhìn từ cạnh vách gỗ qua ô thông. Cửa phòng ngủ ở bên trái và ô lấy sáng ở bên phải.' },
-  { id: 'bedroom', name: 'Phòng ngủ', number: '4', photo: 'ngu-1.jpg',
-    eye: [7.81, 1.48, 4.57], look: [8.86, 1.34, 1.36], pin: [9.0, .08, 1.97],
-    detail: { label: 'Cận cảnh cửa phòng', eye: [8.45, 1.45, 3.06], look: [7.47, 1.05, 3.82], fov: 63 },
-    note: 'Chiều dài khoang 4 m lấy từ bản vẽ tay. Bề rộng phòng, vị trí và kích thước khung cửa là ước lượng.',
-    caption: 'Ảnh qua cửa phòng ngủ nhìn vào phòng trống, chân tường ốp gạch xám và trần gân.' },
-  { id: 'kitchen', name: 'Bếp', number: '5', photo: 'bep.jpg',
-    eye: [11.19, 1.56, 4.10], look: [13.65, 1.38, 1.84], fov: 74, pin: [13.18, .08, 2.46],
-    detail: { label: 'Cận cảnh đầu chờ trong bếp', eye: [13.26, 1.28, 2.25], look: [14.73, .35, 1.14], fov: 51 },
-    note: 'Ảnh cho thấy ô sáng và cửa kim loại trên hai mặt tường liền kề. Cách gán tường trái và tường hậu, kích thước cửa, tủ và vị trí đầu chờ ống là ước lượng.',
-    caption: 'Ô sáng ngang cạnh tủ treo và cửa kim loại xám nằm trên hai mặt tường gặp nhau ở góc.' },
-];
-
 const byId = (id) => document.getElementById(id);
-const viewport = byId('viewport');
 const status = byId('stage-status');
+const house = await fetch(houseUrl).then(r => {
+  if (!r.ok) throw new Error('Không đọc được dữ liệu dự án.');
+  return r.json();
+}).then(validateHouse).catch(error => { status.textContent = error.message; throw error; });
+const [length, width] = house.storeys[0].footprint;
+const level = house.storeys[0].level;
+const format = (value) => value.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+byId('footprint').textContent = format(length) + ' × ' + format(width) + ' m';
+if (house.sample) {
+  byId('project-state').lastChild.textContent = ' DỮ LIỆU MINH HỌA';
+  byId('open-sources').hidden = true;
+  byId('open-zone-photo').hidden = true;
+}
+const areas = [house.overview, ...house.rooms];
+
+const viewport = byId('viewport');
 const sourceDialog = byId('sources');
 const layers = {
   walls: byId('layer-walls'),
@@ -52,6 +40,7 @@ const layers = {
 let activeArea = areas[0];
 let mode = 'orbit';
 let closeUp = false;
+let workspace = 'explore';
 
 const zoneButtons = new Map();
 const photoButtons = new Map();
@@ -234,7 +223,7 @@ function batchModel(root) {
   for (const sourceGroup of root.children[0].children) {
     const group = new THREE.Group();
     group.name = sourceGroup.userData.name ?? sourceGroup.name;
-    const byMaterial = new Map();
+    const meshBatches = new Map();
     const cuts = [];
     sourceGroup.traverse((object) => {
       if (!object.isMesh) return;
@@ -279,11 +268,18 @@ function batchModel(root) {
         }
       }
       geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      if (!byMaterial.has(material)) byMaterial.set(material, []);
-      byMaterial.get(material).push(geometry);
+      const part = object.userData.component;
+      const service = ['electrical','plumbing','lighting'].includes(part.kind) ? part.kind : '';
+      const key = JSON.stringify([material.name, part.assembly, service]);
+      if (!meshBatches.has(key)) meshBatches.set(key, { material, geometries: [], ranges: [], count: 0, assembly: part.assembly, service });
+      const batch = meshBatches.get(key);
+      batch.geometries.push(geometry);
+      batch.count += (geometry.index?.count ?? position.count) / 3;
+      batch.ranges.push({ end: batch.count, part });
     });
-    for (const [material, geometries] of byMaterial) {
+    for (const { material, geometries, ranges, assembly, service } of meshBatches.values()) {
       const mesh = new THREE.Mesh(mergeGeometries(geometries), material);
+      mesh.userData = { ranges, assembly, service, material };
       mesh.castShadow = !material.transparent && group.name !== 'Floor' && group.name !== 'Ceiling';
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -338,7 +334,7 @@ async function initializeViewer() {
 
   const sun = new THREE.DirectionalLight('#fff1db', 2.0);
   sun.position.set(1, 12, 8);
-  sun.target.position.set(7.5, 0, 2.7);
+  sun.target.position.set(length/2, level, width/2);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 9, bottom: -9, near: .4, far: 30 });
   sun.shadow.mapSize.set(1536, 1536);
@@ -356,12 +352,15 @@ async function initializeViewer() {
   });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(38, 38), new THREE.ShadowMaterial({ opacity: .19 }));
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(7.5, -.201, 2.7);
+  shadow.position.set(length/2, level-.201, width/2);
   shadow.receiveShadow = true;
   scene.add(shadow);
 
-  const model = await new GLTFLoader().loadAsync(modelUrl.href);
-  const { batches: chunks, planCuts } = batchModel(model.scene);
+  const { batches: chunks, planCuts } = batchModel(createModel(house));
+  const wire = new THREE.MeshBasicMaterial({color:'#4c6857',wireframe:true,transparent:true,opacity:.38});
+  const xray = new THREE.MeshBasicMaterial({color:'#7e9b92',transparent:true,opacity:.15,depthWrite:false});
+  const services = new Map(Object.entries({plumbing:'#2c93aa',electrical:'#c68e30',lighting:'#dc7546'})
+    .map(([system,color])=>[system,new THREE.MeshBasicMaterial({color})]));
   for (const group of chunks.values()) scene.add(group);
   for (const cut of planCuts.values()) scene.add(cut);
   const planClipping = [new THREE.Plane(new THREE.Vector3(0, -1, 0), sectionHeight)];
@@ -371,16 +370,55 @@ async function initializeViewer() {
   let pointerStart;
   let aspect = 1;
   let needsRender = true;
+  let frameId = 0;
+  let effectiveParts = house.components;
+  let selected;
+  let tool = 'select';
+  let measurePoints = [];
+  let walking = null;
+  let yaw = -Math.PI/2;
+  let pitch = 0;
+  let feet = [length*.14, width*.55];
+  let colliders = [];
+  let lastFrame = 0;
+  const doorStates = house.openings.filter(o=>o.swing).map(opening=>({opening, angle:0, closed:false, motion:null}));
+  const keys = new Set();
+  const walkCamera = new THREE.PerspectiveCamera(66,1,.04,100);
+  const avatar = new THREE.Group();
+  const avatarMaterial = new THREE.MeshStandardMaterial({color:'#4e7160',roughness:.8});
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(.18,.58,4,10), avatarMaterial);
+  body.position.y = .93;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.115,12,10), new THREE.MeshStandardMaterial({color:'#c79873'}));
+  head.position.y = 1.52;
+  const legs = [-1,1].map(side=>{
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(.071,.41,4,8),avatarMaterial);
+    leg.position.set(.091*side,.34,0);
+    return leg;
+  });
+  avatar.add(body,head,...legs);
+  avatar.visible = false;
+  scene.add(avatar);
+  const outline = new THREE.Box3Helper(new THREE.Box3(), '#bd642d');
+  outline.visible = false;
+  scene.add(outline);
+  const line = new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#bd642d',depthTest:false}));
+  line.visible = false;
+  line.renderOrder = 10;
+  scene.add(line);
+  const minimapMarker = document.createElement('span');
+  minimapMarker.className = 'map-marker';
 
   function invalidate() {
     needsRender = true;
+    if (!frameId && !document.hidden) frameId = requestAnimationFrame(renderFrame);
   }
   orbit.addEventListener('change', invalidate);
   plan.addEventListener('change', invalidate);
 
   function showLayers() {
     const inPlan = mode === 'plan';
-    const inside = activeArea.id !== 'overview' && !inPlan;
+    const inside = (walking || activeArea.id !== 'overview') && !inPlan;
+    const axis = workspace === 'inspect' ? byId('section-axis').value : '';
     for (const [name, group] of chunks) {
       if (name === 'Ceiling') group.visible = !inPlan && layers.ceiling.checked;
       if (name === 'Right wall' || name === 'Front wall') group.visible = layers.walls.checked;
@@ -388,11 +426,20 @@ async function initializeViewer() {
       const cut = planCuts.get(name);
       if (cut) cut.visible = inPlan && group.visible;
     }
-    renderer.clippingPlanes = inPlan ? planClipping : [];
-    sun.castShadow = !inPlan;
-    shadow.visible = !inPlan;
-    for (const light of roomLights) light.visible = inside;
-    sun.intensity = inside ? .8 : 2.0;
+    if (inPlan) renderer.clippingPlanes = planClipping;
+    else if (axis) {
+      const vector = new THREE.Vector3();
+      vector[axis] = -1;
+      const range = axis === 'x' ? length : axis === 'y' ? house.storeys[0].height : width;
+      renderer.clippingPlanes = [new THREE.Plane(vector, (axis === 'y' ? level : 0) + range * Number(byId('section-position').value)/100)];
+    } else renderer.clippingPlanes = [];
+    const shadows = !inPlan && byId('quality').value!=='low' && byId('display-style').value==='solid';
+    sun.castShadow = shadows;
+    shadow.visible = shadows;
+    const night = workspace === 'simulate' && byId('light-preset').value === 'night';
+    for (const light of roomLights) light.visible = Boolean(inside || night);
+    sun.intensity = night ? .08 : inside ? .8 : 2.0;
+    scene.environmentIntensity = night ? .16 : .34;
     byId('scene-labels').hidden = !layers.labels.checked || inside;
     // Only update the static shadow map when the visible geometry changes.
     sun.shadow.needsUpdate = true;
@@ -400,7 +447,7 @@ async function initializeViewer() {
   }
 
   function fitPlan() {
-    const halfHeight = Math.max(3.65, 8.6 / aspect);
+    const halfHeight = Math.max(width*.67, length*.574 / aspect);
     planCamera.left = -halfHeight * aspect;
     planCamera.right = halfHeight * aspect;
     planCamera.top = halfHeight;
@@ -409,11 +456,12 @@ async function initializeViewer() {
   }
 
   function positionCamera() {
+    if (walking) { spawn(activeArea); return; }
     if (mode === 'plan') {
       orbit.enabled = false;
       plan.enabled = true;
-      planCamera.position.set(7.5, 24, 2.7);
-      plan.target.set(7.5, 0, 2.7);
+      planCamera.position.set(length/2, level+24, width/2);
+      plan.target.set(length/2, level, width/2);
       planCamera.zoom = 1;
       fitPlan();
       plan.update();
@@ -431,8 +479,8 @@ async function initializeViewer() {
       orbit.target.set(...cameraView.look);
     } else {
       const scale = Math.max(1, 1.29 / aspect);
-      orbitCamera.position.set(7.5 - 8.1 * scale, 10.6 * scale, 2.7 + 13.8 * scale);
-      orbit.target.set(7.5, .65, 2.7);
+      orbitCamera.position.set(length/2 - length*.54*scale, level+length*.707*scale, width/2 + length*.92*scale);
+      orbit.target.set(length/2, level+.65, width/2);
     }
     orbit.update();
     orbit.enableDamping = true;
@@ -444,12 +492,15 @@ async function initializeViewer() {
     aspect = width / height;
     renderer.setSize(width, height, false);
     orbitCamera.aspect = aspect;
+    walkCamera.aspect = aspect;
+    walkCamera.updateProjectionMatrix();
     orbitCamera.updateProjectionMatrix();
     fitPlan();
     invalidate();
   }
 
   function setView(newMode, area) {
+    if (walking) stopWalk();
     mode = newMode;
     activeArea = area;
     closeUp = false;
@@ -468,7 +519,10 @@ async function initializeViewer() {
   }
 
   for (const area of areas) {
-    zoneButtons.get(area.id).addEventListener('click', () => setView('orbit', area));
+    zoneButtons.get(area.id).addEventListener('click', () => {
+      if (workspace === 'simulate' && walking && area.pin) spawn(area);
+      else setView('orbit', area);
+    });
   }
   for (const layer of Object.values(layers)) layer.addEventListener('change', showLayers);
   byId('mode-plan').addEventListener('click', () => {
@@ -484,40 +538,448 @@ async function initializeViewer() {
     positionCamera();
   });
   byId('reset-view').addEventListener('click', positionCamera);
+  byId('quality').addEventListener('change', event=>{
+    const profile = event.target.value;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,profile==='low'?1:profile==='high'?2:1.75));
+    resize();
+    showLayers();
+  });
+  byId('display-style').addEventListener('change',event=>{
+    const style = event.target.value;
+    byId('service-legend').hidden = style!=='mep';
+    for (const group of chunks.values()) {
+      for (const mesh of group.children) {
+        const { material,service } = mesh.userData;
+        mesh.material = style==='wire'?wire:style==='xray'?xray:style==='mep'?(services.get(service) ?? xray):material;
+        mesh.castShadow = style==='solid' && !material.transparent && group.name!=='Floor' && group.name!=='Ceiling';
+      }
+    }
+    showLayers();
+  });
+  byId('exterior-preset').addEventListener('change', event=>{
+    const preset = event.target.value;
+    if (!preset) return;
+    if (workspace==='drawings' || workspace==='simulate') setWorkspace('explore');
+    setView(preset==='top'?'plan':'orbit',areas[0]);
+    if (preset!=='top') {
+      layers.walls.checked = preset!=='iso';
+      showLayers();
+      const radius = Math.max(length,width)*1.08;
+      const direction = {front:[-radius,0],rear:[radius,0],left:[0,-radius],right:[0,radius]}[preset];
+      if (direction) {
+        orbitCamera.position.set(length/2+direction[0],level+house.storeys[0].height*.65,width/2+direction[1]);
+        orbit.target.set(length/2,level+house.storeys[0].height*.46,width/2);
+        orbit.update();
+      }
+    }
+    event.target.value = '';
+  });
+
+  function clearTool() {
+    selected = undefined;
+    measurePoints = [];
+    outline.visible = line.visible = false;
+    byId('add-issue').hidden = byId('issue-form').hidden = true;
+    byId('tool-result').textContent = tool === 'measure'
+      ? 'Chọn hai điểm trên bề mặt. Giữ Shift để bắt đỉnh.' : 'Bấm vào một cấu kiện trong mô hình.';
+    projectUI.refreshIssues();
+    invalidate();
+  }
+
+  function showPart(part) {
+    selected = part;
+    outline.box.min.fromArray(part.bounds.slice(0,3));
+    outline.box.max.fromArray(part.bounds.slice(3));
+    outline.visible = true;
+    const result = byId('tool-result');
+    const title = document.createElement('strong');
+    title.textContent = part.name + ' · ' + part.id;
+    const details = document.createElement('p');
+    details.textContent = [kinds[part.kind], dimensions(part).map(format).join(' × ')+' m',
+      part.material,evidence[part.state],part.source].join(' · ');
+    result.replaceChildren(title,details);
+    byId('add-issue').hidden = false;
+    byId('issue-form').hidden = true;
+    projectUI.refreshIssues(part);
+    invalidate();
+  }
+
+  function measurementPoint(hit, snap) {
+    const point = hit.point.clone();
+    if (snap && hit.face) {
+      const positions = hit.object.geometry.attributes.position;
+      const candidates = [hit.face.a,hit.face.b,hit.face.c].map(i=>hit.object.localToWorld(new THREE.Vector3().fromBufferAttribute(positions,i)));
+      candidates.sort((a,b)=>a.distanceToSquared(point)-b.distanceToSquared(point));
+      point.copy(candidates[0]);
+    }
+    if (measurePoints.length === 2) measurePoints = [];
+    measurePoints.push(point);
+    line.visible = measurePoints.length === 2;
+    if (line.visible) {
+      line.geometry.dispose();
+      line.geometry = new THREE.BufferGeometry().setFromPoints(measurePoints);
+      const result = measurement(...measurePoints.map(p=>p.toArray()));
+      byId('tool-result').textContent = '3D ' + format(result.distance) + ' m · Ngang '
+        + format(result.horizontal) + ' m · Đứng ' + format(result.vertical) + ' m. Đo trên mô hình.';
+    } else byId('tool-result').textContent = 'Đã chọn điểm đầu. Chọn điểm thứ hai.';
+    invalidate();
+  }
+
+  function chooseTool(name) {
+    tool = name;
+    byId('measure').setAttribute('aria-pressed',String(name==='measure'));
+    byId('pick-object').setAttribute('aria-pressed',String(name==='select'));
+    clearTool();
+  }
+  byId('measure').addEventListener('click',()=>chooseTool('measure'));
+  byId('pick-object').addEventListener('click',()=>chooseTool('select'));
+  byId('clear-tool').addEventListener('click',clearTool);
+  byId('section-axis').addEventListener('change',()=>{
+    byId('section-position').hidden = !byId('section-axis').value;
+    if (mode === 'plan') setView('orbit',areas[0]);
+    showLayers();
+  });
+  byId('section-position').addEventListener('input',showLayers);
+  byId('object-search').addEventListener('input',event=>{
+    const query = event.target.value.trim().toLowerCase();
+    const results = query ? effectiveParts.filter(p=>[p.name,p.id,kinds[p.kind]].some(v=>v.toLowerCase().includes(query))).slice(0,12) : [];
+    byId('object-results').replaceChildren(...results.map(part=>{
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = part.id+' · '+part.name;
+      button.addEventListener('click',()=>{
+        showPart(part);
+        setView('orbit',house.rooms.find(r=>r.id===part.room) ?? areas[0]);
+        const center = outline.box.getCenter(new THREE.Vector3());
+        orbit.target.copy(center);
+        orbitCamera.position.copy(center).add(new THREE.Vector3(-1.9,1.2,1.55));
+        orbit.update();
+      });
+      return button;
+    }));
+  });
+
+  function spawn(area) {
+    updateColliders();
+    const origin = area.pin ? [area.pin[0],area.pin[2]] : [length*.14,width*.55];
+    let safe;
+    for (let ring=0; ring<=5 && !safe; ring++) {
+      for (let i=0; i<8 && !safe; i++) {
+        const x = origin[0]+Math.cos(i*Math.PI/4)*ring*.19;
+        const z = origin[1]+Math.sin(i*Math.PI/4)*ring*.19;
+        if (canStand(x,z,colliders,[length,width])) safe = [x,z];
+      }
+    }
+    if (safe) feet = safe;
+    activeArea = area;
+    yaw = -Math.PI/2;
+    pitch = 0;
+    updateInterface();
+    invalidate();
+  }
+
+  function updateWalkButtons() {
+    byId('walk-first').setAttribute('aria-pressed',String(walking==='first'));
+    byId('walk-third').setAttribute('aria-pressed',String(walking==='third'));
+    byId('touch-walk').hidden = !walking;
+    byId('scene-labels').hidden = Boolean(walking) || !layers.labels.checked || activeArea.id !== 'overview';
+    avatar.visible = walking === 'third';
+  }
+
+  function stopWalk() {
+    walking = null;
+    keys.clear();
+    orbit.enabled = mode==='orbit';
+    if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
+    updateWalkButtons();
+    invalidate();
+  }
+
+  function walk(kind) {
+    if (!walking) {
+      setView('orbit',activeArea);
+      spawn(activeArea);
+    }
+    walking = kind;
+    orbit.enabled = plan.enabled = false;
+    layers.walls.checked = layers.ceiling.checked = true;
+    updateWalkButtons();
+    showLayers();
+    byId('control-hint').textContent = 'WASD để đi · Kéo để nhìn · Shift để chạy';
+  }
+  byId('walk-first').addEventListener('click',()=>walk('first'));
+  byId('walk-third').addEventListener('click',()=>walk('third'));
+  byId('eye-height').addEventListener('input',()=>{
+    byId('eye-value').textContent = format(Number(byId('eye-height').value))+' m';
+    updateColliders();
+    invalidate();
+  });
+  byId('light-preset').addEventListener('change',showLayers);
+
+  function updateColliders() {
+    const parts = effectiveParts.map(part=>{
+      const state = doorStates.find(d=>d.opening.swing.assembly===part.assembly);
+      return state ? {...part,bounds:rotateBoundsY(part.bounds,state.opening.swing.pivot,state.angle)} : part;
+    });
+    colliders = obstaclesFor(parts,level+Number(byId('eye-height').value),level);
+  }
+
+  const yAxis = new THREE.Vector3(0,1,0);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  function setDoorTransform(state) {
+    const {assembly,pivot} = state.opening.swing;
+    const anchor = new THREE.Vector3(...pivot);
+    const rotated = anchor.clone().applyAxisAngle(yAxis,state.angle);
+    for (const group of chunks.values()) {
+      for (const mesh of group.children) {
+        if (mesh.userData.assembly!==assembly) continue;
+        mesh.rotation.y = state.angle;
+        mesh.position.copy(anchor).sub(rotated);
+      }
+    }
+    sun.shadow.needsUpdate = true;
+    updateColliders();
+    invalidate();
+  }
+  for (const state of doorStates) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const changeLabel = () => { button.textContent = (state.closed ? 'Mở ' : 'Đóng ') + state.opening.name.toLowerCase(); };
+    changeLabel();
+    button.addEventListener('click',()=>{
+      const [x,,z] = state.opening.swing.pivot;
+      const radius = state.opening.end-state.opening.start;
+      const message = byId('door-status');
+      message.hidden = false;
+      if (walking && Math.hypot(feet[0]-x,feet[1]-z)<radius+.24) {
+        message.textContent = 'Lùi khỏi vùng quay của cánh cửa trước khi thao tác.';
+        return;
+      }
+      state.closed = !state.closed;
+      const end = state.closed ? state.opening.swing.closedAngle : 0;
+      if (reducedMotion.matches) {
+        state.angle = end;
+        state.motion = null;
+        setDoorTransform(state);
+      } else {
+        state.motion = {from:state.angle,end,start:performance.now()};
+        invalidate();
+      }
+      message.textContent = (state.closed ? 'Đóng ' : 'Mở ') + state.opening.name.toLowerCase() + ' theo trục ước lượng.';
+      changeLabel();
+    });
+    byId('door-controls').append(button);
+  }
+  const isMotionKey = code => ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ShiftLeft','ShiftRight'].includes(code);
+  window.addEventListener('keydown', event=>{
+    if (walking && isMotionKey(event.code) && !event.target.closest('input, select, textarea, dialog')) {
+      event.preventDefault();
+      keys.add(event.code);
+      invalidate();
+    }
+  });
+  window.addEventListener('keyup',event=>{ if (keys.delete(event.code)) invalidate(); });
+  window.addEventListener('blur',()=>keys.clear());
+  document.addEventListener('visibilitychange',()=>{ keys.clear(); lastFrame=0; invalidate(); });
+  for (const button of byId('touch-walk').querySelectorAll('button')) {
+    const key = button.dataset.walk;
+    button.addEventListener('pointerdown',event=>{ button.setPointerCapture(event.pointerId); keys.add(key); invalidate(); });
+    const release = ()=>{ if (keys.delete(key)) invalidate(); };
+    button.addEventListener('lostpointercapture',release);
+    button.addEventListener('pointerup',release);
+    button.addEventListener('pointercancel',release);
+  }
+  function turn(dx,dy) {
+    yaw -= dx*.004;
+    pitch = THREE.MathUtils.clamp(pitch - dy*.003,-1.05,1.05);
+    invalidate();
+  }
+  renderer.domElement.addEventListener('dblclick',()=>{
+    if (walking==='first' && renderer.domElement.requestPointerLock) {
+      try { renderer.domElement.requestPointerLock()?.catch(()=>{}); } catch { /* Drag stays available. */ }
+    }
+  });
+  document.addEventListener('mousemove',event=>{
+    if (walking && document.pointerLockElement===renderer.domElement) turn(event.movementX,event.movementY);
+  });
+  let dragPoint;
+  renderer.domElement.addEventListener('pointermove',event=>{
+    if (!walking || !dragPoint || document.pointerLockElement===renderer.domElement) return;
+    turn(event.clientX-dragPoint[0],event.clientY-dragPoint[1]);
+    dragPoint = [event.clientX,event.clientY];
+  });
+  function animateWalk(delta,time) {
+    if (!needsRender && !keys.size) return;
+    const forward = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
+    const strafe = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+    const direction = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const distance = delta*(running?2.45:1.43) / Math.max(1,Math.hypot(forward,strafe));
+    if (forward || strafe) {
+      feet = moveOnFloor(feet,(direction.x*forward-direction.z*strafe)*distance,
+        (direction.z*forward+direction.x*strafe)*distance,colliders,[length,width]);
+      invalidate();
+    }
+    if (!needsRender) return;
+    const eye = Number(byId('eye-height').value);
+    const target = new THREE.Vector3(feet[0],level+eye,feet[1]);
+    walkCamera.position.copy(target);
+    if (walking === 'third') {
+      avatar.position.set(feet[0],level,feet[1]);
+      avatar.rotation.y = yaw;
+      avatar.scale.setScalar(eye/1.65);
+      legs.forEach((leg,index)=>{ leg.rotation.x = (forward||strafe)?Math.sin(time*(running?.013:.009)+index*Math.PI)*.39:0; });
+      let back = .26;
+      while (back < 1.8 && canStand(feet[0]-direction.x*back,feet[1]-direction.z*back,colliders,[length,width],.10)) back += .08;
+      back = Math.max(.12,back-.08);
+      walkCamera.position.addScaledVector(direction,-back);
+      walkCamera.position.y += .24 + .29*Math.max(0,-pitch);
+      walkCamera.lookAt(target.addScaledVector(direction,.68));
+    } else {
+      direction.y = Math.tan(pitch);
+      walkCamera.lookAt(target.add(direction));
+    }
+    minimapMarker.style.left = (feet[0]+.25)/(length+.5)*100+'%';
+    minimapMarker.style.top = (feet[1]+.25)/(width+.5)*100+'%';
+    minimapMarker.style.rotate = (-yaw)+'rad';
+  }
 
   renderer.domElement.addEventListener('pointerdown', (event) => {
     pointerStart = event.isPrimary && event.button === 0 ? [event.clientX, event.clientY] : undefined;
+    if (walking && pointerStart) {
+      dragPoint = pointerStart;
+      renderer.domElement.setPointerCapture(event.pointerId);
+    }
   });
-  renderer.domElement.addEventListener('pointercancel', () => { pointerStart = undefined; });
+  renderer.domElement.addEventListener('pointercancel', () => { pointerStart = dragPoint = undefined; });
   renderer.domElement.addEventListener('pointerup', (event) => {
     const start = pointerStart;
-    pointerStart = undefined;
-    if (!start || !event.isPrimary || (activeArea.id !== 'overview')
+    pointerStart = dragPoint = undefined;
+    if (walking || !start || !event.isPrimary
       || Math.hypot(event.clientX - start[0], event.clientY - start[1]) > 5) return;
     const bounds = viewport.getBoundingClientRect();
     pointer.set(2 * (event.clientX - bounds.left) / bounds.width - 1,
       1 - 2 * (event.clientY - bounds.top) / bounds.height);
-    raycaster.setFromCamera(pointer, mode === 'plan' ? planCamera : orbitCamera);
+    const activeCamera = mode === 'plan' ? planCamera : orbitCamera;
+    activeCamera.updateMatrixWorld();
+    scene.updateMatrixWorld();
+    raycaster.setFromCamera(pointer, activeCamera);
+    if (workspace === 'inspect') {
+      const visible = [...chunks.values()].filter(group=>group.visible);
+      const hit = raycaster.intersectObjects(visible,true).find(item=>renderer.clippingPlanes.every(plane=>plane.distanceToPoint(item.point)>=-.0001));
+      if (hit && tool === 'measure') measurementPoint(hit,event.shiftKey);
+      else if (hit) {
+        const range = hit.object.userData.ranges?.find(item=>hit.faceIndex<item.end);
+        if (range) showPart(effectiveParts.find(p=>p.id===range.part.id) ?? range.part);
+      }
+      return;
+    }
+    if (activeArea.id !== 'overview' || workspace !== 'explore') return;
     const floor = chunks.get('Floor');
     const hit = raycaster.intersectObject(floor, true)[0];
     if (!hit) return;
     const { x, z } = hit.point;
-    const area = x < 5 ? areas[1] : x >= 11 ? areas[5] : z > 4.13 ? areas[3] : x < 7 ? areas[2] : areas[4];
-    setView('orbit', area);
+    const area = roomAt(house.rooms,x,z);
+    if (area) setView('orbit', area);
   });
 
+  function renderMinimap() {
+    byId('minimap').replaceChildren(drawFloor(house,effectiveParts,{onRoom:room=>{
+      if (walking) spawn(room); else { setView('orbit',room); walk('first'); }
+    }}),minimapMarker);
+  }
+  const projectUI = wireWorkspace(house,{
+    selected:()=>selected,
+    parts:()=>effectiveParts,
+    scenario(scenario) {
+      effectiveParts = renovationParts(house,scenario);
+      for (const group of chunks.values()) {
+        for (const mesh of group.children) mesh.position.fromArray(scenario?.offsets[mesh.userData.assembly] ?? [0,0,0]);
+      }
+      for (const state of doorStates) setDoorTransform(state);
+      showLayers();
+      renderMinimap();
+    },
+    view:()=>mode==='orbit' && !walking ? {position:orbitCamera.position.toArray(),target:orbit.target.toArray(),fov:orbitCamera.fov} : null,
+    restoreView(view) {
+      setWorkspace('explore');
+      setView('orbit',areas[0]);
+      orbitCamera.position.fromArray(view.position);
+      orbit.target.fromArray(view.target);
+      orbitCamera.fov = view.fov;
+      orbitCamera.updateProjectionMatrix();
+      orbit.update();
+    },
+    async exportGLB() {
+      const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+      const source = createModel(house,effectiveParts);
+      const resources = new Set();
+      source.traverse(object=>{ if (object.isMesh) { resources.add(object.geometry); resources.add(object.material); } });
+      try {
+        const data = await new GLTFExporter().parseAsync(source,{binary:true});
+        downloadFile('phong-house.glb',data,'model/gltf-binary');
+      } finally { for (const resource of resources) resource.dispose(); }
+    },
+    async exportPNG() {
+      if (workspace==='drawings') throw new Error('Dùng xuất SVG hoặc In / PDF trong Bản vẽ.');
+      renderer.render(scene,walking?walkCamera:mode==='plan'?planCamera:orbitCamera);
+      const output = await new Promise(resolve=>renderer.domElement.toBlob(resolve,'image/png'));
+      if (!output) throw new Error('Không tạo được ảnh.');
+      downloadFile('phong-house.png',output,'image/png');
+    },
+  });
+
+  function setWorkspace(next) {
+    if (walking) stopWalk();
+    const wasRenovating = workspace === 'renovate';
+    workspace = next;
+    if (wasRenovating && next!=='renovate') projectUI.restoreBaseline();
+    clearTool();
+    for (const button of byId('workspace-tabs').querySelectorAll('button')) {
+      const active = button.dataset.workspace===next;
+      button.setAttribute('aria-pressed',String(active));
+      if (button.dataset.workspace!=='explore') byId(button.dataset.workspace+'-panel').hidden = !active;
+    }
+    byId('drawing-stage').hidden = next!=='drawings';
+    const stage = viewport.parentElement;
+    stage.classList.toggle('drawing-mode',next==='drawings');
+    if (next==='drawings') projectUI.refreshDrawing();
+    if (next==='renovate') projectUI.enterRenovation();
+    if (next==='simulate') { renderMinimap(); walk('first'); }
+    else updateInterface();
+    showLayers();
+  }
+  for (const button of byId('workspace-tabs').querySelectorAll('button')) {
+    button.addEventListener('click',()=>setWorkspace(button.dataset.workspace));
+  }
   sun.shadow.autoUpdate = false;
   resize();
   new ResizeObserver(resize).observe(viewport);
   setView('orbit', areas[0]);
   status.hidden = true;
-  renderer.setAnimationLoop(() => {
-    const camera = mode === 'plan' ? planCamera : orbitCamera;
-    const controls = mode === 'plan' ? plan : orbit;
-    controls.update();
+  function renderFrame(time) {
+    frameId = 0;
+    if (document.hidden) return;
+    const delta = lastFrame ? Math.min((time-lastFrame)/1000,.05) : 0;
+    lastFrame = time;
+    const camera = walking ? walkCamera : mode === 'plan' ? planCamera : orbitCamera;
+    for (const state of doorStates) {
+      const motion = state.motion;
+      if (!motion) continue;
+      const ratio = THREE.MathUtils.clamp((time-motion.start)/300,0,1);
+      state.angle = THREE.MathUtils.lerp(motion.from,motion.end,ratio*ratio*(3-2*ratio));
+      if (ratio===1) state.motion = null;
+      setDoorTransform(state);
+    }
+    if (walking) animateWalk(delta,time);
+    else (mode === 'plan' ? plan : orbit).update();
     if (!needsRender) return;
     needsRender = false;
+    if (workspace==='drawings') return;
     renderer.render(scene, camera);
+    renderer.domElement.dataset.drawCalls = renderer.info.render.calls;
+    renderer.domElement.dataset.triangles = renderer.info.render.triangles;
+    renderer.domElement.dataset.frames = String(Number(renderer.domElement.dataset.frames ?? 0)+1);
     if (byId('scene-labels').hidden) return;
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
@@ -527,7 +989,7 @@ async function initializeViewer() {
       element.style.transform = 'translate(-50%, -50%) translate('
         + ((projected.x + 1) * width / 2) + 'px, ' + ((1 - projected.y) * height / 2) + 'px)';
     }
-  });
+  }
 }
 
 updateInterface();

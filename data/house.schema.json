@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PHONG HOUSE v1",
+  "type": "object",
+  "required": ["schemaVersion","id","name","sample","units","coordinates","storeys","layers","materials","overview","rooms","components","sources","assemblies","openings"],
+  "properties": {
+    "schemaVersion": {"const":1}, "id":{"$ref":"#/$defs/id"}, "name":{"type":"string"},
+    "sample":{"type":"boolean"}, "units":{"const":"m"},
+    "coordinates":{
+      "type":"object","required":["up","depth","right","origin","north"],
+      "properties":{"up":{"const":"+Y"},"depth":{"const":"+X"},"right":{"const":"+Z"},"origin":{"type":"string"},"north":{"type":["number","null"]}}
+    },
+    "storeys":{"type":"array","minItems":1,"items":{
+      "type":"object","required":["id","name","level","height","heightState","footprint","footprintState"],
+      "properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"level":{"type":"number"},"height":{"type":"number","exclusiveMinimum":0},"heightState":{"$ref":"#/$defs/state"},"footprint":{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2},"footprintState":{"$ref":"#/$defs/state"}}
+    }},
+    "layers":{"type":"object","additionalProperties":{"type":"string"}},
+    "materials":{"type":"object","additionalProperties":{
+      "type":"object","required":["color","roughness","opacity"],
+      "properties":{"color":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"roughness":{"type":"number","minimum":0,"maximum":1},"opacity":{"type":"number","minimum":0,"maximum":1}}
+    }},
+    "overview":{"type":"object","required":["id","name","note"]},
+    "rooms":{"type":"array","items":{"type":"object","required":["id","name","bounds","state","eye","look","pin"],"properties":{
+      "id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"state":{"$ref":"#/$defs/state"},
+      "bounds":{"type":"array","items":{"type":"number"},"minItems":4,"maxItems":4},
+      "eye":{"$ref":"#/$defs/vector"},"look":{"$ref":"#/$defs/vector"},"pin":{"$ref":"#/$defs/vector"}
+    }}},
+    "components":{"type":"array","items":{"$ref":"#/$defs/component"}},
+    "sources":{"type":"array","items":{"type":"object","required":["id","label"],"properties":{"id":{"$ref":"#/$defs/id"},"label":{"type":"string"}}}},
+    "assemblies":{"type":"array","items":{"type":"object","required":["id","name","movable"],"properties":{"id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"movable":{"type":"boolean"}}}},
+    "openings":{"type":"array","items":{"type":"object","required":["id","name","axis","kind","offset","start","end","sill","head","state"],"properties":{
+      "id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"kind":{"enum":["door","window"]},"axis":{"enum":["x","z"]},
+      "offset":{"type":"number"},"start":{"type":"number"},"end":{"type":"number"},"sill":{"type":"number"},"head":{"type":"number"},"state":{"$ref":"#/$defs/state"},
+      "swing":{"type":"object","required":["assembly","pivot","closedAngle"],"properties":{"assembly":{"$ref":"#/$defs/id"},"pivot":{"$ref":"#/$defs/vector"},"closedAngle":{"type":"number"}}}
+    }}}
+  },
+  "$defs":{
+    "id":{"type":"string","pattern":"^[A-Za-z0-9_.-]+$"},
+    "state":{"enum":["measured","documented","estimated","proposed","unknown"]},
+    "vector":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},
+    "component":{
+      "type":"object",
+      "required":["id","name","kind","storey","room","layer","bounds","shape","material","state","source","assembly"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"name":{"type":"string"},"storey":{"$ref":"#/$defs/id"},"room":{"$ref":"#/$defs/id"},
+        "kind":{"enum":["wall","door","window","slab","ceiling","stair","furniture","electrical","lighting","plumbing","roof"]},
+        "layer":{"type":"string"},"material":{"type":"string"},"state":{"$ref":"#/$defs/state"},
+        "bounds":{"type":"array","items":{"type":"number"},"minItems":6,"maxItems":6},
+        "shape":{"enum":["box","cylinder","cylinder_x","ellipsoid"]},
+        "source":{"$ref":"#/$defs/id"},"assembly":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]}
+      }
+    }
+  }
+}

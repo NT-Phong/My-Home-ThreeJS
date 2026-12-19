@@ -1,12 +1,12 @@
 # Mô hình tầng trệt
 
 - [tang-tret.glb](tang-tret.glb) chứa mô hình 3D với tường đủ chiều cao và mặt trên để mở. Trong Blender, chọn **File → Import → glTF 2.0**. Đổi viewport sang **Material Preview** để xem màu vật liệu.
-- [tang-tret-co-tran.glb](tang-tret-co-tran.glb) có thêm trần gân và nẹp gỗ. Website dùng tệp này để bật tắt trần trong cùng một mô hình.
+- [tang-tret-co-tran.glb](tang-tret-co-tran.glb) là tệp tham khảo có thêm trần gân và nẹp gỗ. Website PHONG HOUSE dựng hình học từ [dữ liệu nhà](../../data/house.json).
 - [tang-tret-phoi-canh.png](tang-tret-phoi-canh.png) là góc cắt để xem bố cục và hành lang bên phải.
 
 ## Mở website
 
-Tại thư mục gốc, chạy `python -m http.server 4173 --bind 127.0.0.1` và mở [website trên máy này](http://127.0.0.1:4173/). Ứng dụng dùng Three.js r184 lưu sẵn trong `vendor/three` và chạy từ máy chủ tĩnh. Kéo để xoay hoặc dịch mặt bằng, cuộn để thu phóng và chọn khu vực trong thanh bên để chuyển góc nhìn. Sau khi chọn khu vực, chọn **Cận cảnh** để xem vật thể ở gần. Mục **Tư liệu gốc** mở ảnh và bản vẽ dùng khi dựng.
+Tại thư mục gốc, chạy `python -m http.server 4173 --bind 127.0.0.1` và mở [website trên máy này](http://127.0.0.1:4173/). Ứng dụng dùng Three.js r184 lưu sẵn trong `vendor/three` và chạy từ máy chủ tĩnh. Kéo để xoay hoặc dịch mặt bằng, cuộn để thu phóng và chọn khu vực trong thanh bên để chuyển góc nhìn. Sau khi chọn khu vực, chọn **Cận cảnh** để xem vật thể ở gần. Mục **Tư liệu gốc** mở ảnh và bản vẽ dùng khi dựng. Thao tác đo, mô phỏng và sao lưu có trong [hướng dẫn chính](../../README.md).
 
 ## Cách đọc nguồn
 
@@ -20,11 +20,11 @@ Các số đo đồ gỗ, khung kính, nẹp, đèn, ổ cắm và đầu chờ 
 
 Đơn vị là mét. Tọa độ GLB dùng trục X từ mặt trước tới bếp, Y hướng lên và Z sang bên phải khi nhìn từ cửa chính. Điểm gốc là góc trái phía trước tại cốt sàn hoàn thiện. Mô hình gom theo sàn, các mặt tường, phòng ngủ, bếp và lõi thang.
 
-Chạy từ thư mục gốc của workspace. Sửa kích thước và vị trí trong [ground_floor.py](../ground_floor.py).
+Chạy từ thư mục gốc của workspace. Để xuất lại từ số đo chuẩn của website, sửa [dữ liệu nhà](../../data/house.json) theo [hướng dẫn nhập số đo](../../docs/house-data.md).
 
 ```powershell
-python src/ground_floor.py
-python src/ground_floor.py --ceiling
+python src/ground_floor.py --house-data data/house.json
+python src/ground_floor.py --house-data data/house.json --ceiling
 ```
 
-Lệnh thứ hai tạo một GLB riêng có các mảng trần gân theo ảnh. Để dựng lại ảnh góc cắt bằng NumPy và Pillow, chạy `python src/preview_ground_floor.py`.
+Lệnh thứ hai tạo một GLB riêng có các mảng trần gân theo ảnh. Ảnh góc cắt PNG trong thư mục là ảnh của bộ dựng sơ bộ.

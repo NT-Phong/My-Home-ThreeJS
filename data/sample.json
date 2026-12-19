@@ -1,0 +1,275 @@
+{
+  "schemaVersion": 1,
+  "id": "phong-sample",
+  "name": "PHONG HOUSE · Nhà mẫu",
+  "sample": true,
+  "units": "m",
+  "coordinates": {
+    "up": "+Y",
+    "depth": "+X",
+    "right": "+Z",
+    "origin": "Góc trái mặt trước",
+    "north": null
+  },
+  "storeys": [
+    {
+      "id": "ground",
+      "name": "Tầng trệt",
+      "level": 0,
+      "height": 2.9,
+      "heightState": "proposed",
+      "footprint": [
+        6,
+        4
+      ],
+      "footprintState": "proposed"
+    }
+  ],
+  "layers": {
+    "Floor": "Sàn",
+    "Front wall": "Tường trước",
+    "Left wall": "Tường trái",
+    "Right wall": "Tường phải",
+    "Rear wall": "Tường sau",
+    "Ceiling": "Trần"
+  },
+  "materials": {
+    "Wall": {
+      "color": "#dedbd0",
+      "roughness": 0.85,
+      "opacity": 1
+    },
+    "Floor": {
+      "color": "#9d9a87",
+      "roughness": 0.75,
+      "opacity": 1
+    }
+  },
+  "overview": {
+    "id": "overview",
+    "name": "Toàn cảnh",
+    "number": "⌂",
+    "note": "Nhà mẫu hình học, dùng riêng để kiểm tra ứng dụng."
+  },
+  "rooms": [
+    {
+      "id": "sample-room",
+      "name": "Phòng mẫu",
+      "number": "1",
+      "bounds": [
+        0.15,
+        0.15,
+        5.85,
+        3.85
+      ],
+      "pin": [
+        3,
+        0.06,
+        2
+      ],
+      "eye": [
+        0.65,
+        1.55,
+        2
+      ],
+      "look": [
+        4,
+        1.35,
+        2
+      ],
+      "note": "Kích thước minh họa.",
+      "state": "proposed"
+    }
+  ],
+  "sources": [
+    {
+      "id": "sample",
+      "label": "Dữ liệu tự tạo để kiểm thử"
+    }
+  ],
+  "assemblies": [],
+  "openings": [
+    {
+      "id": "sample-opening",
+      "name": "Lối vào",
+      "kind": "door",
+      "axis": "z",
+      "offset": 0.075,
+      "start": 1.45,
+      "end": 2.55,
+      "sill": 0,
+      "head": 2.15,
+      "state": "proposed"
+    }
+  ],
+  "components": [
+    {
+      "id": "sample-floor",
+      "name": "Sàn mẫu",
+      "bounds": [
+        0,
+        -0.18,
+        0,
+        6,
+        0,
+        4
+      ],
+      "layer": "Floor",
+      "kind": "slab",
+      "material": "Floor",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-front-a",
+      "name": "Tường trước",
+      "bounds": [
+        0,
+        0,
+        0,
+        0.15,
+        2.9,
+        1.45
+      ],
+      "layer": "Front wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-front-b",
+      "name": "Tường trước",
+      "bounds": [
+        0,
+        0,
+        2.55,
+        0.15,
+        2.9,
+        4
+      ],
+      "layer": "Front wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-lintel",
+      "name": "Phía trên lối vào",
+      "bounds": [
+        0,
+        2.15,
+        1.45,
+        0.15,
+        2.9,
+        2.55
+      ],
+      "layer": "Front wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-back",
+      "name": "Tường sau",
+      "bounds": [
+        5.85,
+        0,
+        0.15,
+        6,
+        2.9,
+        3.85
+      ],
+      "layer": "Rear wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-left",
+      "name": "Tường trái",
+      "bounds": [
+        0.15,
+        0,
+        0,
+        6,
+        2.9,
+        0.15
+      ],
+      "layer": "Left wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-right",
+      "name": "Tường phải",
+      "bounds": [
+        0.15,
+        0,
+        3.85,
+        6,
+        2.9,
+        4
+      ],
+      "layer": "Right wall",
+      "kind": "wall",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    },
+    {
+      "id": "sample-ceiling",
+      "name": "Trần mẫu",
+      "bounds": [
+        0.15,
+        2.9,
+        0.15,
+        5.85,
+        2.94,
+        3.85
+      ],
+      "layer": "Ceiling",
+      "kind": "ceiling",
+      "material": "Wall",
+      "shape": "box",
+      "storey": "ground",
+      "room": "sample-room",
+      "state": "proposed",
+      "source": "sample",
+      "assembly": null
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "home-threejs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "python -B build_website.py",
+    "clean": "python -B build_website.py --clean",
+    "start": "python -m http.server 4173 --bind 127.0.0.1 --directory dist",
+    "test": "node --test --test-isolation=none tests/*.test.js"
+  }
+}

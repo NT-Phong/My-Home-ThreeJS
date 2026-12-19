@@ -420,7 +420,13 @@ def srgb_to_linear(channel):
     return channel / 12.92 if channel <= .04045 else ((channel + .055) / 1.055) ** 2.4
 
 
-def write_glb(boxes, target):
+def write_glb(boxes, target, material_specs=None):
+    if material_specs is None:
+        material_specs = {
+            name: {"color": color, "roughness": roughness,
+                   "opacity": {"Display glass": .28, "Frosted glass": .68}.get(name, 1)}
+            for name, (color, roughness) in MATERIALS.items()
+        }
     used = dict.fromkeys(part.material for part in boxes)
     material_index = {name: i for i, name in enumerate(used)}
     shapes = dict.fromkeys(part.shape for part in boxes)
@@ -452,9 +458,9 @@ def write_glb(boxes, target):
 
     materials = []
     for name in used:
-        color, roughness = MATERIALS[name]
+        spec = material_specs[name]
+        color, roughness, opacity = spec["color"], spec["roughness"], spec["opacity"]
         rgb = [srgb_to_linear(int(color[i:i + 2], 16) / 255) for i in (1, 3, 5)]
-        opacity = {"Display glass": .28, "Frosted glass": .68}.get(name, 1)
         material = {"name": name, "pbrMetallicRoughness": {
             "baseColorFactor": [*rgb, opacity], "metallicFactor": 0, "roughnessFactor": roughness,
         }}
@@ -500,12 +506,23 @@ def write_glb(boxes, target):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ceiling", action="store_true", help="Include the corrugated ceiling panels")
+    parser.add_argument("--house-data", type=Path, help="Read canonical PHONG HOUSE JSON instead of the archival generator")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     target = args.output or OUTPUT / ("tang-tret-co-tran.glb" if args.ceiling else "tang-tret.glb")
     target.parent.mkdir(parents=True, exist_ok=True)
-    boxes = build_house(args.ceiling)
-    write_glb(boxes, target)
+    if args.house_data:
+        data = json.loads(args.house_data.read_text(encoding="utf-8"))
+        if data["schemaVersion"] != 1 or data["units"] != "m":
+            parser.error("house data must use version 1 and metres")
+        boxes = [
+            Box(part["layer"], part["name"], tuple(part["bounds"]), part["material"], part["shape"])
+            for part in data["components"] if args.ceiling or part["kind"] != "ceiling"
+        ]
+        write_glb(boxes, target, data["materials"])
+    else:
+        boxes = build_house(args.ceiling)
+        write_glb(boxes, target)
     print(f"{target} ({len(boxes)} parts)")
 
 
