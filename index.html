@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f3ec">
+  <meta name="theme-color" content="#25382e">
   <title>PHONG HOUSE — Không gian số</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23354b39'/%3E%3Cpath d='M6 14 16 6l10 8v12H6zM11 26V16h10v10' fill='none' stroke='%23f4edda' stroke-width='1.5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/viewer.css">
@@ -18,6 +18,13 @@
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 30 30" fill="none"><path d="M5 13 15 5l10 8v12H5zM9 25V15h12v10m-6-10v10" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
       <span>PHONG HOUSE</span>
     </a>
+    <nav class="workspaces" aria-label="Không gian làm việc" id="workspace-tabs">
+      <button type="button" data-workspace="explore" aria-pressed="true">Khám phá</button>
+      <button type="button" data-workspace="inspect" aria-pressed="false">Kiểm tra</button>
+      <button type="button" data-workspace="drawings" aria-pressed="false">Bản vẽ</button>
+      <button type="button" data-workspace="simulate" aria-pressed="false">Mô phỏng</button>
+      <button type="button" data-workspace="renovate" aria-pressed="false">Cải tạo</button>
+    </nav>
     <div class="project-actions">
       <button class="source-button" id="open-project" type="button">Dự án</button>
       <button class="source-button" id="open-sources" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m5 17 5-5 3 3 2-2 4 4M15.5 9h.01"/></svg>Tư liệu gốc</button>
@@ -26,22 +33,38 @@
 
   <main>
     <section class="heading">
-      <div>
-        <p class="eyebrow" id="project-state"><span></span> MÔ HÌNH HIỆN TRẠNG</p>
-        <h1>Tầng trệt</h1>
-        <p class="subtitle">Khảo sát không gian nhà một tầng từ bản vẽ tay và ảnh thực tế.</p>
+      <div class="context-title">
+        <p class="eyebrow" id="project-state"><span></span> HIỆN TRẠNG</p>
+        <h1 id="storey-title">Tầng trệt</h1>
       </div>
-      <div class="dimensions"><strong id="footprint"></strong><span>Kích thước tham chiếu</span></div>
+      <div class="context-actions">
+        <div class="dimensions"><strong id="footprint"></strong><span>Kích thước tham chiếu</span></div>
+        <div class="panel-switches" role="group" aria-label="Bảng làm việc">
+          <button class="source-button" id="toggle-spaces" type="button" aria-controls="space-panel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>Không gian</button>
+          <button class="source-button" id="toggle-inspector" type="button" aria-controls="inspector-panel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg>Bảng công cụ</button>
+        </div>
+      </div>
     </section>
 
-    <nav class="workspaces" aria-label="Không gian làm việc" id="workspace-tabs">
-      <button type="button" data-workspace="explore" aria-pressed="true">Khám phá</button>
-      <button type="button" data-workspace="inspect" aria-pressed="false">Kiểm tra</button>
-      <button type="button" data-workspace="drawings" aria-pressed="false">Bản vẽ</button>
-      <button type="button" data-workspace="simulate" aria-pressed="false">Mô phỏng</button>
-      <button type="button" data-workspace="renovate" aria-pressed="false">Cải tạo</button>
-    </nav>
-    <div class="workspace">
+    <div class="workspace" id="workspace-layout" data-spaces="open" data-inspector="open">
+      <aside class="space-panel" id="space-panel" aria-labelledby="spaces-heading">
+        <div class="panel-heading">
+          <div><h2 id="spaces-heading">Không gian</h2><p id="space-count"></p></div>
+          <button class="tool-button drawer-close" type="button" data-close-panel="spaces" aria-label="Đóng bảng không gian">×</button>
+        </div>
+        <div class="space-search">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+          <input id="space-search" type="search" aria-label="Tìm khu vực" placeholder="Tìm khu vực…">
+        </div>
+        <div class="space-tree">
+          <nav id="zone-list" aria-label="Các góc nhìn"></nav>
+          <p class="empty-result" id="space-empty" role="status" hidden>Không tìm thấy khu vực phù hợp.</p>
+        </div>
+        <section class="space-map" aria-labelledby="space-map-title">
+          <h3 id="space-map-title">Sơ đồ tầng</h3>
+          <div id="space-map"></div>
+        </section>
+      </aside>
       <section class="stage" aria-label="Mô hình nhà tương tác">
         <div id="viewport"></div>
         <div id="drawing-stage" hidden></div>
@@ -60,10 +83,21 @@
           <button type="button" data-walk="KeyD" aria-label="Phải">→</button>
         </div>
         <div class="stage-status" id="stage-status" role="status">Đang tải mô hình…</div>
-        <div class="stage-footer"><span><i></i><b id="view-caption">Toàn cảnh tầng trệt</b></span><span id="control-hint">Kéo để xoay · Cuộn để thu phóng</span></div>
+        <div class="stage-footer"><span><i></i><b id="view-caption">Toàn cảnh tầng trệt</b></span><span id="control-hint">Kéo để xoay · Cuộn để thu phóng</span><span class="viewport-unit">Đơn vị · m</span></div>
       </section>
 
-      <aside class="inspector" aria-label="Điều khiển mô hình">
+      <button class="drawer-backdrop" id="drawer-backdrop" type="button" aria-label="Đóng bảng đang mở" hidden></button>
+      <aside class="inspector" id="inspector-panel" aria-labelledby="inspector-title">
+        <div class="panel-heading">
+          <div><h2 id="inspector-title">Khám phá</h2><p id="inspector-context">Toàn cảnh tầng trệt</p></div>
+          <button class="tool-button drawer-close" type="button" data-close-panel="inspector" aria-label="Đóng bảng công cụ">×</button>
+        </div>
+        <div class="inspector-tabs" id="inspector-tabs" role="group" aria-label="Nội dung bảng công cụ" hidden>
+          <button id="inspector-tools" type="button" aria-controls="task-controls" aria-pressed="true">Tác vụ</button>
+          <button id="inspector-display" type="button" aria-controls="display-controls" aria-pressed="false">Hiển thị</button>
+        </div>
+        <div class="inspector-body">
+        <div id="task-controls" hidden>
         <section class="inspector-section workspace-panel" id="inspect-panel" hidden>
           <h2>Kiểm tra mô hình</h2>
           <div class="panel-buttons"><button type="button" id="pick-object" aria-pressed="true">Chọn</button><button type="button" id="measure" aria-pressed="false">Đo hai điểm</button><button type="button" id="clear-tool">Xóa chọn</button></div>
@@ -102,9 +136,10 @@
           </form>
           <p id="scenario-result" class="tool-result" aria-live="polite"></p>
         </section>
-        <section class="inspector-section zone-section">
-          <h2>Không gian</h2>
-          <nav id="zone-list" aria-label="Các góc nhìn"></nav>
+        </div>
+        <div id="display-controls">
+        <section class="inspector-section camera-section">
+          <h2>Góc nhìn</h2>
           <label class="field">Góc nhìn bên ngoài
             <select id="exterior-preset"><option value="">Chọn hướng</option><option value="front">Mặt trước</option><option value="rear">Mặt sau</option><option value="left">Bên trái</option><option value="right">Bên phải</option><option value="top">Từ trên</option><option value="iso">Góc chéo</option></select>
           </label>
@@ -119,11 +154,13 @@
           <label class="field">Hiển thị <select id="display-style"><option value="solid">Vật liệu</option><option value="wire">Khung lưới</option><option value="xray">Xuyên lớp</option><option value="mep">Thiết bị lộ thiên</option></select></label>
           <p class="panel-note" id="service-legend" hidden>Nước · xanh lam, điện · vàng, đèn · cam. Mô hình hiển thị các thiết bị thấy trong ảnh.</p>
         </section>
-        <section class="inspector-section estimate-section">
-          <h2><span aria-hidden="true"></span> Số đo ước lượng</h2>
+        </div>
+        <details class="inspector-section estimate-section" open>
+          <summary><span aria-hidden="true"></span> Số đo ước lượng</summary>
           <p id="estimate-note"></p>
           <button id="open-zone-photo" class="text-button" type="button">Xem ảnh đối chiếu <span aria-hidden="true">↗</span></button>
-        </section>
+        </details>
+        </div>
       </aside>
     </div>
   </main>
